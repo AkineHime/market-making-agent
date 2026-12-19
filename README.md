@@ -1,8 +1,10 @@
-# Adversarial Market-Making Agent (Yubi Problem 3)
+# Market-Making Agent
 
-![ci](https://github.com/AkineHime/yubi-market/actions/workflows/ci.yml/badge.svg)
+![ci](https://github.com/AkineHime/market-making-agent/actions/workflows/ci.yml/badge.svg)
 
-An automated market maker that quotes two-sided markets profitably while defending itself against adverse selection, toxic flow, jumps, crashes and spoofing. It comes with a deterministic exchange simulator to prove it, a property-based invariant test suite, and a JSON-lines bridge so any external tournament harness can drive it.
+A trading bot that continuously offers to buy and sell in a simulated market, and protects itself from crashes, better-informed traders and fake orders.
+
+It includes a repeatable market simulator, 156 tests, and a bridge that lets an outside program drive it. Built for the Yubi market-making challenge (Problem 3). It has only been tested in simulation.
 
 ## What the agent does
 
@@ -13,13 +15,33 @@ An automated market maker that quotes two-sided markets profitably while defendi
 - **Keeps quoting in a one-sided book, but wider.** With only bids or only asks visible, fair value is held consistent with the visible side.
 - **Can never breach its limits.** A risk gate, separate from the strategy, clips every order so the position stays within limits even if every open order fills. A kill switch on loss or drawdown cancels everything and only reduces the position.
 
-## One command
+## Results
+
+Measured on random seeds the agent was never tuned on.
+
+| World | Agent | Mean P&L | Sharpe | Max drawdown |
+|---|---|---:|---:|---:|
+| 60 unseen random worlds | **Adaptive (ours)** | **18,127** | **11.1** | **1,206** |
+| | Plain Avellaneda–Stoikov | 4,010 | 4.0 | 2,093 |
+| | Fixed spread | −5,276 | 0.0 | 10,947 |
+| Empty market (20 seeds) | **Adaptive (ours)** | **36,940** | **17.8** | 625 |
+| | Plain Avellaneda–Stoikov | 8,364 | 11.3 | 486 |
+| Flash crash (20 seeds) | **Adaptive (ours)** | 10,689 | **7.5** | **2,341** |
+| | Fixed spread | 12,252 | 2.2 | 4,850 |
+
+P&L is in ticks·lots, marked to the hidden true value. The full table, with 95% bootstrap intervals for every scenario, is in the report and in `SUBMISSION.md`.
+
+In a shared book over 90 tournament rounds, ours has the best mean Sharpe (4.7) and the most wins (39). Decision latency is p50 51 µs, p99 80 µs.
+
+**Where it loses:** in calm, trending and toxic markets it trails plain Avellaneda–Stoikov by 3–10% of P&L, because it pays for protection it does not need there. Several copies of our agent in one thin book herd on each other's quotes and earn less; all copies still stay within their limits. Both are measured in `docs/DEFENSE.md` (§2.7–2.8), along with ideas that were tried and not kept (GLFT quoting, separate fill curves for calm and toxic periods).
+
+## Run it
 
 ```bash
 make run
 ```
 
-This builds the pinned Docker image, runs the full test suite (156 tests, including property-based invariant tests), then runs the end-to-end evaluation. The evaluation covers an invariant pass, a determinism check, a benchmark on held-out seeds and unseen random worlds, and a head-to-head tournament. Results go to `reports/report.html` and `reports/report.json`. The HTML report is self-contained and written for non-specialists: how the agent decides (a layered diagram), a step-by-step flash crash, what it does in each kind of market, and the safety checks. Comparisons with baseline strategies are kept in `report.json` and below. To stay under the 3-minute budget, `make run` uses a smaller sample (8 held-out seeds, 16 unseen worlds, 3 tournament seeds) and takes about 1.5 minutes on a 2-core machine. The full evaluation behind the numbers below is `uv run --frozen mm run`.
+This builds the pinned Docker image, runs the full test suite (156 tests, including property-based invariant tests), then runs the end-to-end evaluation. The evaluation covers an invariant pass, a determinism check, a benchmark on held-out seeds and unseen random worlds, and a head-to-head tournament. Results go to `reports/report.html` and `reports/report.json`. The HTML report is self-contained and written for non-specialists: how the agent decides (a layered diagram), a step-by-step flash crash, what it does in each kind of market, and the safety checks. Comparisons with baseline strategies are kept in `report.json` and above. To stay under the 3-minute budget, `make run` uses a smaller sample (8 held-out seeds, 16 unseen worlds, 3 tournament seeds) and takes about 1.5 minutes on a 2-core machine. The full evaluation behind the numbers above is `uv run --frozen mm run`.
 
 Without Docker (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -85,24 +107,6 @@ This opens a dashboard in the browser at `http://127.0.0.1:8000`. It runs the sa
 | `tests/unit`, `tests/invariants`, `tests/adversarial` | Unit, property-based invariant and adversarial suites |
 | `docs/ai-audit.md` | AI assistance audit log |
 | `docs/DEFENSE.md` | Design rationale, maths and change recipes |
-
-## Headline results (held-out seeds, from `mm run`)
-
-| World | Agent | Mean P&L | Sharpe | Max drawdown |
-|---|---|---:|---:|---:|
-| 60 unseen random worlds | **Adaptive (ours)** | **18,127** | **11.1** | **1,206** |
-| | Plain Avellaneda–Stoikov | 4,010 | 4.0 | 2,093 |
-| | Fixed spread | −5,276 | 0.0 | 10,947 |
-| Empty market (20 seeds) | **Adaptive (ours)** | **36,940** | **17.8** | 625 |
-| | Plain Avellaneda–Stoikov | 8,364 | 11.3 | 486 |
-| Flash crash (20 seeds) | **Adaptive (ours)** | 10,689 | **7.5** | **2,341** |
-| | Fixed spread | 12,252 | 2.2 | 4,850 |
-
-P&L is in ticks·lots, marked to the hidden true value. The full table, with 95% bootstrap intervals for every scenario, is in the report and in `SUBMISSION.md`.
-
-In a shared book over 90 tournament rounds, ours has the best mean Sharpe (4.7) and the most wins (39). Decision latency is p50 51 µs, p99 80 µs.
-
-**Where it loses:** in calm, trending and toxic markets it trails plain Avellaneda–Stoikov by 3–10% of P&L, because it pays for protection it does not need there. Several copies of our agent in one thin book herd on each other's quotes and earn less; all copies still stay within their limits. Both are measured in `docs/DEFENSE.md` (§2.7–2.8), along with ideas that were tried and not kept (GLFT quoting, separate fill curves for calm and toxic periods).
 
 ## Plugging into an external tournament
 

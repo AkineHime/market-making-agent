@@ -1,7 +1,7 @@
 **Submission Header:** Problem 3 – Adversarial Market-Making Agent
 **Candidate Name:** Mohamed Nadeem
 **Institution & Roll Identifier:** Vellore Institute of Technology | 23BCE2091
-**GitHub Repository Link:** https://github.com/AkineHime/yubi-market
+**GitHub Repository Link:** https://github.com/AkineHime/market-making-agent
 **Target Commit Hash:** `TBD-at-freeze`
 
 ## 1. Problem Definition
